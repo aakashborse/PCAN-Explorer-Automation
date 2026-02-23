@@ -1,0 +1,15 @@
+# Core AI
+anthropic>=0.40.0
+
+# Document generation
+python-docx>=1.1.0
+
+# PDF conversion (optional — requires LibreOffice or docx2pdf)
+# docx2pdf>=0.1.8
+
+# Environment variable loading
+python-dotenv>=1.0.0
+
+# HTTP / search (stdlib urllib used by default; install these for richer support)
+# tavily-python>=0.3.0   # Alternative to raw HTTP calls for Tavily
+# requests>=2.31.0       # Optional convenience wrapper

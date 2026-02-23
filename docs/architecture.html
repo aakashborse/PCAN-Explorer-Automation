@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Research Agent Architecture</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #00ff9d;
+    --accent2: #ff6b35;
+    --accent3: #7c6fff;
+    --text: #e8e8f0;
+    --muted: #5a5a7a;
+    --glow: rgba(0, 255, 157, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    padding: 40px 20px;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,157,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,157,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 60px;
+  }
+
+  .tag {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    border: 1px solid var(--accent);
+    padding: 4px 12px;
+    margin-bottom: 20px;
+    animation: fadeIn 0.5s ease;
+  }
+
+  h1 {
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: fadeIn 0.7s ease;
+  }
+
+  .subtitle {
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 12px;
+    animation: fadeIn 0.9s ease;
+  }
+
+  /* Architecture Layout */
+  .arch {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* Layer */
+  .layer {
+    position: relative;
+    animation: slideUp 0.6s ease both;
+  }
+
+  .layer:nth-child(1) { animation-delay: 0.1s; }
+  .layer:nth-child(2) { animation-delay: 0.2s; }
+  .layer:nth-child(3) { animation-delay: 0.3s; }
+  .layer:nth-child(4) { animation-delay: 0.4s; }
+  .layer:nth-child(5) { animation-delay: 0.5s; }
+
+  .layer-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    padding-left: 4px;
+  }
+
+  .layer-content {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .layer-content::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 12px 0 0 12px;
+  }
+
+  .layer-input .layer-content::before { background: var(--accent2); }
+  .layer-orchestrator .layer-content::before { background: var(--accent3); }
+  .layer-agents .layer-content::before { background: var(--accent); }
+  .layer-output .layer-content::before { background: var(--accent2); }
+  .layer-stack .layer-content::before { background: var(--accent3); }
+
+  .layer-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .layer-title .icon {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  .icon-orange { background: rgba(255,107,53,0.15); border: 1px solid rgba(255,107,53,0.3); }
+  .icon-purple { background: rgba(124,111,255,0.15); border: 1px solid rgba(124,111,255,0.3); }
+  .icon-green  { background: rgba(0,255,157,0.1);  border: 1px solid rgba(0,255,157,0.25); }
+
+  /* Nodes grid */
+  .nodes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .node {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    flex: 1;
+    min-width: 180px;
+    transition: all 0.2s;
+    cursor: default;
+  }
+
+  .node:hover {
+    border-color: var(--accent);
+    background: var(--glow);
+    transform: translateY(-2px);
+  }
+
+  .node-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot-green  { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .dot-orange { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+  .dot-purple { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+
+  .node-desc {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* Flow arrow */
+  .flow-arrow {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 32px;
+    position: relative;
+  }
+
+  .flow-arrow::before {
+    content: '';
+    width: 1px;
+    height: 100%;
+    background: linear-gradient(to bottom, transparent, var(--accent), transparent);
+    position: absolute;
+  }
+
+  .arrow-head {
+    width: 0; height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 8px solid var(--accent);
+    position: absolute;
+    bottom: 0;
+    filter: drop-shadow(0 0 4px var(--accent));
+  }
+
+  /* Input form style */
+  .input-demo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+  }
+
+  .input-demo .prompt {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    flex: 1;
+  }
+
+  .input-demo .meta {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* Tech stack pills */
+  .stack-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .pill {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid;
+    transition: all 0.2s;
+  }
+
+  .pill:hover { transform: scale(1.05); }
+
+  .pill-green  { color: var(--accent); border-color: rgba(0,255,157,0.3); background: rgba(0,255,157,0.06); }
+  .pill-orange { color: var(--accent2); border-color: rgba(255,107,53,0.3); background: rgba(255,107,53,0.06); }
+  .pill-purple { color: var(--accent3); border-color: rgba(124,111,255,0.3); background: rgba(124,111,255,0.06); }
+  .pill-gray   { color: #aaa; border-color: rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); }
+
+  /* Output cards */
+  .output-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .out-card {
+    flex: 1;
+    min-width: 140px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    text-align: center;
+    transition: all 0.2s;
+  }
+
+  .out-card:hover {
+    border-color: var(--accent2);
+    background: rgba(255,107,53,0.07);
+    transform: translateY(-2px);
+  }
+
+  .out-card .out-icon { font-size: 22px; margin-bottom: 8px; }
+  .out-card .out-name { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+  .out-card .out-desc { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--muted); }
+
+  /* Orchestrator flow */
+  .orch-flow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .orch-step {
+    background: rgba(124,111,255,0.08);
+    border: 1px solid rgba(124,111,255,0.2);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .orch-arrow {
+    color: var(--accent3);
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  /* Meta row */
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 40px;
+    animation: fadeIn 1.2s ease;
+  }
+
+  .meta-card {
+    flex: 1;
+    min-width: 200px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+
+  .meta-card .mc-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .meta-card .mc-value {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .meta-card .mc-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .nodes { flex-direction: column; }
+    .output-cards { flex-direction: column; }
+    .orch-flow { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="tag">System Design v1.0</div>
+    <h1>Market Research<br>Agent Architecture</h1>
+    <p class="subtitle">// multi-agent pipeline &middot; claude api &middot; autonomous research</p>
+  </header>
+
+  <div class="arch">
+
+    <!-- LAYER 1: INPUT -->
+    <div class="layer layer-input">
+      <div class="layer-label">01 &mdash; Input Layer</div>
+      <div class="layer-content">
+        <div class="layer-title">
+          <div class="icon icon-orange">📥</div>
+          User Request Intake
+        </div>
+        <div class="input-demo">
+          <div class="prompt">"Research Indian EV 2-wheeler OBC market — competitors, sizing, trends, pricing"</div>
+          <div class="meta">topic &middot; industry &middot; geography &middot; depth</div>
+        </div>
+        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+          <span class="pill pill-orange">CLI / Web UI</span>
+          <span class="pill pill-gray">Topic</span>
+          <span class="pill pill-gray">Industry</span>
+          <span class="pill pill-gray">Geography</span>
+          <span class="pill pill-gray">Depth: Quick / Deep</span>
+          <span class="pill pill-gray">Output Format</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-arrow"><div class="arrow-head"></div></div>
+
+    <!-- LAYER 2: ORCHESTRATOR -->
+    <div class="layer layer-orchestrator">
+      <div class="layer-label">02 &mdash; Orchestrator Agent</div>
+      <div class="layer-content">
+        <div class="layer-title">
+          <div class="icon icon-purple">🧠</div>
+          Master Planner (Claude + tool_use)
+        </div>
+        <div class="orch-flow">
+          <div class="orch-step">Parse Intent</div>
+          <div class="orch-arrow">→</div>
+          <div class="orch-step">Break into Sub-tasks</div>
+          <div class="orch-arrow">→</div>
+          <div class="orch-step">Dispatch to Agents</div>
+          <div class="orch-arrow">→</div>
+          <div class="orch-step">Collect Results</div>
+          <div class="orch-arrow">→</div>
+          <div class="orch-step">Synthesise</div>
+        </div>
+        <p style="font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 12px;">
+          Uses Claude tool_use API to decide which sub-agents to run, in what order, and
+          how many search iterations are needed based on depth setting. Parallel execution
+          via ThreadPoolExecutor for independent agents.
+        </p>
+      </div>
+    </div>
+
+    <div class="flow-arrow"><div class="arrow-head"></div></div>
+
+    <!-- LAYER 3: SUB-AGENTS -->
+    <div class="layer layer-agents">
+      <div class="layer-label">03 &mdash; Specialist Sub-Agents</div>
+      <div class="layer-content">
+        <div class="layer-title">
+          <div class="icon icon-green">⚡</div>
+          Parallel Research Agents
+        </div>
+        <div class="nodes">
+
+          <div class="node">
+            <div class="node-title"><span class="dot dot-green"></span>Web Search Agent</div>
+            <div class="node-desc">Queries Tavily / SerpAPI<br>10–30 targeted searches<br>News, reports, press releases</div>
+          </div>
+
+          <div class="node">
+            <div class="node-title"><span class="dot dot-green"></span>Competitor Intel Agent</div>
+            <div class="node-desc">Claude extracts from content<br>Products, pricing, positioning<br>Funding, market position</div>
+          </div>
+
+          <div class="node">
+            <div class="node-title"><span class="dot dot-orange"></span>Data Extraction Agent</div>
+            <div class="node-desc">Pulls tables, numbers, stats<br>Market size, CAGR, volumes<br>Structured JSON output</div>
+          </div>
+
+          <div class="node">
+            <div class="node-title"><span class="dot dot-orange"></span>Regulatory Agent</div>
+            <div class="node-desc">Searches AIS / BIS / MoRTH<br>Standards, certifications<br>Policy &amp; compliance updates</div>
+          </div>
+
+          <div class="node">
+            <div class="node-title"><span class="dot dot-purple"></span>Trend Analyst Agent</div>
+            <div class="node-desc">Identifies market signals<br>Tech adoption curves<br>Investment flow patterns</div>
+          </div>
+
+          <div class="node">
+            <div class="node-title"><span class="dot dot-purple"></span>Validation Agent</div>
+            <div class="node-desc">Cross-checks facts<br>Flags contradictions<br>Assigns confidence scores</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-arrow"><div class="arrow-head"></div></div>
+
+    <!-- LAYER 4: SYNTHESIS + OUTPUT -->
+    <div class="layer layer-output">
+      <div class="layer-label">04 &mdash; Synthesis + Output Layer</div>
+      <div class="layer-content">
+        <div class="layer-title">
+          <div class="icon icon-orange">📄</div>
+          Report Generation
+        </div>
+        <div class="output-cards">
+          <div class="out-card">
+            <div class="out-icon">📋</div>
+            <div class="out-name">Executive Summary</div>
+            <div class="out-desc">1-page brief<br>key findings</div>
+          </div>
+          <div class="out-card">
+            <div class="out-icon">📊</div>
+            <div class="out-name">Market Sizing</div>
+            <div class="out-desc">TAM/SAM/SOM<br>CAGR tables</div>
+          </div>
+          <div class="out-card">
+            <div class="out-icon">🏢</div>
+            <div class="out-name">Competitor Matrix</div>
+            <div class="out-desc">Feature &amp; price<br>comparison</div>
+          </div>
+          <div class="out-card">
+            <div class="out-icon">📈</div>
+            <div class="out-name">Trends &amp; Signals</div>
+            <div class="out-desc">Tech, investment<br>&amp; policy trends</div>
+          </div>
+          <div class="out-card">
+            <div class="out-icon">⚖️</div>
+            <div class="out-name">Regulatory Landscape</div>
+            <div class="out-desc">Standards &amp;<br>compliance map</div>
+          </div>
+          <div class="out-card">
+            <div class="out-icon">🎯</div>
+            <div class="out-name">Strategic Recs</div>
+            <div class="out-desc">Opportunities<br>&amp; risks</div>
+          </div>
+        </div>
+        <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap;">
+          <span class="pill pill-green">DOCX Report</span>
+          <span class="pill pill-green">PDF Export</span>
+          <span class="pill pill-gray">JSON (API mode)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-arrow"><div class="arrow-head"></div></div>
+
+    <!-- LAYER 5: TECH STACK -->
+    <div class="layer layer-stack">
+      <div class="layer-label">05 &mdash; Tech Stack</div>
+      <div class="layer-content">
+        <div class="layer-title">
+          <div class="icon icon-purple">🔧</div>
+          Implementation Stack
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div>
+            <div style="font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); margin-bottom: 8px;">ORCHESTRATION</div>
+            <div class="stack-row">
+              <span class="pill pill-purple">Python (stdlib)</span>
+              <span class="pill pill-gray">ThreadPoolExecutor</span>
+              <span class="pill pill-gray">Claude tool_use API</span>
+            </div>
+          </div>
+          <div>
+            <div style="font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); margin-bottom: 8px;">AI / LLM</div>
+            <div class="stack-row">
+              <span class="pill pill-green">Claude API (Sonnet)</span>
+              <span class="pill pill-gray">anthropic SDK</span>
+            </div>
+          </div>
+          <div>
+            <div style="font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); margin-bottom: 8px;">WEB SEARCH</div>
+            <div class="stack-row">
+              <span class="pill pill-orange">Tavily API</span>
+              <span class="pill pill-gray">SerpAPI (fallback)</span>
+            </div>
+          </div>
+          <div>
+            <div style="font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); margin-bottom: 8px;">DOCUMENT GENERATION</div>
+            <div class="stack-row">
+              <span class="pill pill-green">python-docx</span>
+              <span class="pill pill-gray">LibreOffice headless (PDF)</span>
+              <span class="pill pill-gray">JSON export</span>
+            </div>
+          </div>
+          <div>
+            <div style="font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); margin-bottom: 8px;">LANGUAGE</div>
+            <div class="stack-row">
+              <span class="pill pill-purple">Python 3.12+</span>
+              <span class="pill pill-gray">No framework lock-in</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Meta Stats -->
+  <div class="meta-row">
+    <div class="meta-card">
+      <div class="mc-label">Report Generation Time</div>
+      <div class="mc-value">&lt; 30 min</div>
+      <div class="mc-sub">vs 15+ hours manually</div>
+    </div>
+    <div class="meta-card">
+      <div class="mc-label">Search Queries (Deep)</div>
+      <div class="mc-value">30</div>
+      <div class="mc-sub">deduplicated, parallel</div>
+    </div>
+    <div class="meta-card">
+      <div class="mc-label">Specialist Agents</div>
+      <div class="mc-value">6</div>
+      <div class="mc-sub">search · intel · data · reg · trend · validate</div>
+    </div>
+    <div class="meta-card">
+      <div class="mc-label">Output Sections</div>
+      <div class="mc-value">7</div>
+      <div class="mc-sub">exec · sizing · competitors · trends · reg · recs · sources</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
